@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import patientsRouter from './routes/patients';
 import visitsRouter from './routes/visits';
+import facilitiesRouter from './routes/facilities';
 
 dotenv.config();
 
@@ -24,6 +25,7 @@ app.get('/health', (req, res) => {
 // Routes
 app.use('/patients', patientsRouter);
 app.use('/visits', visitsRouter);
+app.use('/facilities', facilitiesRouter);
 
 app.listen(PORT, () => {
     console.log(`AfyaID API running on port ${PORT}`);

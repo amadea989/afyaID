@@ -1,16 +1,15 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createVisit } from '../api';
 
 interface Props {
     nidaNumber: string;
+    facilityId: string;
+    clinicianId: string;
     onSaved: () => void;
 }
 
-const FACILITY_ID = 'YOUR_FACILITY_UUID_HERE';
-const CLINICIAN_ID = 'DR-001';
-
-export default function NewVisitForm({ nidaNumber, onSaved }: Props) {
+export default function NewVisitForm({ nidaNumber, facilityId, clinicianId, onSaved }: Props) {
     const { t } = useTranslation();
     const [form, setForm] = useState({
         chief_complaint: '',
@@ -31,8 +30,8 @@ export default function NewVisitForm({ nidaNumber, onSaved }: Props) {
         try {
         await createVisit({
             nida_number: nidaNumber,
-            facility_id: FACILITY_ID,
-            clinician_id: CLINICIAN_ID,
+            facility_id: facilityId,
+            clinician_id: clinicianId,
             ...form
         });
         setSaved(true);
@@ -64,9 +63,9 @@ export default function NewVisitForm({ nidaNumber, onSaved }: Props) {
         </button>
         </div>
     );
-}
+    }
 
-const styles = {
+    const styles = {
     container: { background:'#f9f9f9', borderRadius:'8px',
                 padding:'1rem', marginBottom:'1rem', border:'1px solid #ddd' },
     field:     { marginBottom:'0.75rem' },

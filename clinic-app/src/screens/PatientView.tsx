@@ -20,11 +20,13 @@ interface Visit {
 }
 
 interface Props {
-    patient: Patient;
-    onBack: () => void;
+  patient: Patient;
+  facilityId: string;
+  clinicianId: string;
+  onBack: () => void;
 }
 
-export default function PatientView({ patient, onBack }: Props) {
+export default function PatientView({ patient, facilityId, clinicianId, onBack }: Props) {
   const { t } = useTranslation();
   const [visits, setVisits] = useState<Visit[]>([]);
   const [showForm, setShowForm] = useState(false);
