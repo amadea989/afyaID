@@ -6,6 +6,41 @@ const router = Router();
 // NIDA format: YYYYMMDD-NNNNN-NNNNN-NN
 const NIDA_PATTERN = /^\d{8}-\d{5}-\d{5}-\d{2}$/;
 
+// GET /patients/search?q=... — find patients by name or part of a NIDA number.
+// Returns only the few fields needed to pick the right person from a list.
+// Must stay above the '/:nida' routes so "search" is not read as a NIDA number.
+router.get('/search', async (req: Request, res: Response) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (q.length < 3 || q.length > 50) {
+        return res.status(400).json({ error: 'Search text must be 3 to 50 characters' });
+    }
+
+    // Escape LIKE wildcards so user input is matched literally.
+    const escaped = q.replace(/[\\%_]/g, '\\$&');
+    // Digits-only version (dashes ignored) for matching NIDA numbers.
+    const digits = q.replace(/\D/g, '');
+
+    try {
+        const result = await pool.query(
+            `SELECT nida_number, full_name,
+                    to_char(date_of_birth, 'YYYY-MM-DD')       AS date_of_birth,
+                    date_part('year', age(date_of_birth))::int AS age,
+                    sex
+            FROM patients
+            WHERE full_name ILIKE '%' || $1 || '%'
+            OR ($2 <> '' AND length($2) >= 3
+                AND replace(nida_number, '-', '') LIKE '%' || $2 || '%')
+            ORDER BY full_name, date_of_birth
+            LIMIT 20`,
+            [escaped, digits]
+        );
+        return res.json(result.rows);
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: 'Server error' });
+    }
+});
+
 // GET /patients/:nida/summary — everything the patient's main page needs, in one call.
 // Class S (sensitive) conditions, medications and visits are NOT returned;
 // only a count of how many are hidden. Revealing them needs consent + roles (task 4).
