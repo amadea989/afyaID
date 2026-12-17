@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AfyaID USSD Simulator</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #eef1f4; margin: 0; display: flex; gap: 32px; justify-content: center; padding: 32px; }
+  .phone { width: 300px; background: #1d1f23; border-radius: 36px; padding: 24px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .screen { background: #cfe3c8; border-radius: 8px; min-height: 220px; padding: 12px; font-family: monospace; font-size: 14px; white-space: pre-wrap; color: #10220c; }
+  .screen .status { font-size: 11px; color: #4a6143; margin-bottom: 8px; }
+  input.entry { width: 100%; box-sizing: border-box; margin-top: 12px; font-size: 18px; padding: 8px; border-radius: 6px; border: none; text-align: center; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .keys button { font-size: 20px; padding: 12px 0; border-radius: 10px; border: none; background: #3a3d44; color: #fff; cursor: pointer; }
+  .keys button:active { background: #555a63; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .actions button { padding: 12px 0; border-radius: 10px; border: none; font-size: 15px; cursor: pointer; color: #fff; }
+  .call { background: #2e9b47; } .end { background: #c0392b; } .del { background: #6b7079; }
+  .side { width: 340px; }
+  .side label { display: block; font-size: 13px; margin-top: 10px; color: #333; }
+  .side input { width: 100%; box-sizing: border-box; padding: 6px; font-family: monospace; }
+  .log { margin-top: 14px; background: #fff; border-radius: 8px; padding: 8px; font-family: monospace; font-size: 12px; height: 360px; overflow: auto; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <div class="phone">
+    <div class="screen" id="screen"><div class="status" id="status">Idle</div><span id="msg">Dial the service code and press Call.</span></div>
+    <input class="entry" id="entry" placeholder="*384*1234#" autocomplete="off">
+    <div class="keys" id="keys"></div>
+    <div class="actions">
+      <button class="call" id="callBtn">Call / Send</button>
+      <button class="del" id="delBtn">Del</button>
+      <button class="end" id="endBtn">End</button>
+    </div>
+  </div>
+
+  <div class="side">
+    <h3>Settings</h3>
+    <label>API callback URL <input id="url" value="http://localhost:3000/ussd"></label>
+    <label>Phone number <input id="phone" value="+255700000001"></label>
+    <label>Service code <input id="code" value="*384*1234#"></label>
+    <h3>Request log</h3>
+    <div class="log" id="log"></div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let session = null;   // { id, inputs: [] } while a session is open
+
+  // Keypad
+  '123456789*0#'.split('').forEach((k) => {
+    const b = document.createElement('button');
+    b.textContent = k;
+    b.onclick = () => { $('entry').value += k; $('entry').focus(); };
+    $('keys').appendChild(b);
+  });
+
+  function show(status, msg) { $('status').textContent = status; $('msg').textContent = msg; }
+  function log(line) { $('log').textContent += line + '\n'; $('log').scrollTop = 1e9; }
+
+  async function sendToApi() {
+    // Africa's Talking sends the whole history joined with *
+    const text = session.inputs.join('*');
+    const body = new URLSearchParams({
+      sessionId: session.id,
+      serviceCode: $('code').value,
+      phoneNumber: $('phone').value,
+      networkCode: '99999',
+      text,
+    });
+    log('→ POST text="' + text + '"');
+    show('Sending...', '');
+    try {
+      const res = await fetch($('url').value, { method: 'POST', body });
+      const reply = await res.text();
+      log('← ' + res.status + ' ' + reply.replace(/\n/g, ' | '));
+      if (reply.startsWith('CON ')) {
+        show('Session open (reply below)', reply.slice(4));
+        $('entry').placeholder = 'Type reply';
+      } else if (reply.startsWith('END ')) {
+        show('Session ended', reply.slice(4));
+        session = null;
+        $('entry').placeholder = $('code').value;
+      } else {
+        show('Bad reply (must start with CON or END)', reply);
+        session = null;
+      }
+    } catch (err) {
+      log('✗ ' + err);
+      show('Error', 'Could not reach the API.\nIs "npm run dev" running in central-api?');
+      session = null;
+    }
+  }
+
+  function callOrSend() {
+    const value = $('entry').value.trim();
+    $('entry').value = '';
+    if (!session) {
+      // Starting a new session: the dialled code must match the service code
+      if (value && value !== $('code').value) { show('Idle', 'Unknown code. Dial ' + $('code').value); return; }
+      session = { id: 'SIM-' + Date.now(), inputs: [] };
+      log('--- new session ' + session.id + ' ---');
+    } else {
+      session.inputs.push(value);
+    }
+    sendToApi();
+  }
+
+  $('callBtn').onclick = callOrSend;
+  $('entry').addEventListener('keydown', (e) => { if (e.key === 'Enter') callOrSend(); });
+  $('delBtn').onclick = () => { $('entry').value = $('entry').value.slice(0, -1); };
+  $('endBtn').onclick = () => { session = null; $('entry').value = ''; $('entry').placeholder = $('code').value; show('Idle', 'Session cancelled.'); log('--- session cancelled ---'); };
+</script>
+</body>
+</html>
