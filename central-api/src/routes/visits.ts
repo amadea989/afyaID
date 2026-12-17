@@ -8,10 +8,14 @@ router.get('/:nida', async (req: Request, res: Response) => {
     try {
     const { nida } = req.params;
     const result = await pool.query(
-        `SELECT v.*, f.name as facility_name, f.district, f.region
+        `SELECT v.id, to_char(v.visit_date, 'YYYY-MM-DD') AS visit_date,
+                v.facility_id, v.clinician_id, v.chief_complaint,
+                v.diagnosis_code, v.diagnosis_label, v.treatment, v.notes,
+                f.name as facility_name, f.district, f.region
         FROM visits v
         JOIN facilities f ON v.facility_id = f.id
         WHERE v.nida_number = $1
+        AND COALESCE(v.sensitivity_class, 'standard') <> 'S'  -- Class S hidden until consent/roles exist
         ORDER BY v.visit_date DESC`,
         [nida]
     );
@@ -54,4 +58,4 @@ router.post('/', async (req: Request, res: Response) => {
 }
 });
 
-export default router;
+export default router;

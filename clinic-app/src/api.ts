@@ -11,6 +11,9 @@ export const getPatient = (nida: string) =>
 export const searchPatients = (q: string) =>
     API.get('/patients/search', { params: { q } });
 
+export const getPatientSummary = (nida: string) =>
+    API.get(`/patients/${nida}/summary`);
+
 export const getVisits = (nida: string) =>
     API.get(`/visits/${nida}`);
 
