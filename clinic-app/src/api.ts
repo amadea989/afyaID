@@ -8,10 +8,13 @@ const API = axios.create({
 export const getPatient = (nida: string) =>
     API.get(`/patients/${nida}`);
 
+export const searchPatients = (q: string) =>
+    API.get('/patients/search', { params: { q } });
+
 export const getVisits = (nida: string) =>
     API.get(`/visits/${nida}`);
 
 export const createVisit = (data: object) =>
     API.post('/visits', data);
 
-export default API;
+export default API;

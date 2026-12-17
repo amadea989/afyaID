@@ -1,7 +1,7 @@
 {
     "app": {
         "title": "AfyaID — Mlango wa Kliniki",
-        "search": "Weka Nambari ya NIDA",
+        "search": "Tafuta kwa jina au nambari ya NIDA",
         "search_btn": "Tafuta Mgonjwa",
         "not_found": "Hakuna mgonjwa aliyepatikana",
         "visits": "Historia ya Ziara",
@@ -14,6 +14,14 @@
         "save": "Hifadhi Ziara",
         "saved": "Ziara imehifadhiwa",
         "offline": "Huna mtandao — data itasawazishwa unapounganishwa",
-        "online": "Imeunganishwa"
+        "online": "Imeunganishwa",
+        "search_placeholder": "mf. Neema, au 19900615-12345-00001-07",
+        "too_short": "Andika angalau herufi 3",
+        "search_error": "Utafutaji umeshindwa. Je, API inaendeshwa?",
+        "pick_patient": "Chagua mgonjwa",
+        "age": "Umri",
+        "dob": "Tarehe ya kuzaliwa",
+        "sex_female": "Mwanamke",
+        "sex_male": "Mwanaume"
     }
 }
