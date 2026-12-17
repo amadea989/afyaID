@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getPatientSummary, getVisits } from '../api';
 import NewVisitForm from './NewVisitForm';
+import AddDetailsForm from './AddDetailsForm';
 
 interface Patient {
     nida_number: string;
@@ -91,6 +92,7 @@ export default function PatientView({ patient, facilityId, clinicianId, onBack }
     const [loadError, setLoadError] = useState(false);
     const [allVisits, setAllVisits] = useState<Visit[] | null>(null);
     const [showForm, setShowForm] = useState(false);
+    const [showAdd, setShowAdd] = useState(false);
     const [refresh, setRefresh] = useState(0);
 
     useEffect(() => {
@@ -213,10 +215,24 @@ export default function PatientView({ patient, facilityId, clinicianId, onBack }
             {/* Actions */}
             <div style={styles.row}>
                 <button style={styles.btnSecondary} onClick={onBack}>{t('app.back')}</button>
-                <button style={styles.btnPrimary} onClick={() => setShowForm(!showForm)}>
+                <button style={styles.btnOutline} onClick={() => { setShowAdd(!showAdd); setShowForm(false); }}>
+                    {showAdd ? t('app.cancel') : t('app.add_details')}
+                </button>
+                <button style={styles.btnPrimary} onClick={() => { setShowForm(!showForm); setShowAdd(false); }}>
                     {showForm ? t('app.cancel') : t('app.new_visit')}
                 </button>
             </div>
+
+            {showAdd && (
+                <AddDetailsForm
+                    nidaNumber={p.nida_number}
+                    clinicianId={clinicianId}
+                    onSaved={() => {
+                        setShowAdd(false);
+                        setRefresh(r => r + 1);
+                    }}
+                />
+            )}
 
             {showForm && (
                 <NewVisitForm
@@ -307,6 +323,8 @@ const styles = {
     row:           { display:'flex', gap:'0.5rem', margin:'1rem 0' },
     btnPrimary:    { flex:1, padding:'0.75rem', background:'#0F6E56', color:'#fff',
                      border:'none', borderRadius:'8px', cursor:'pointer', fontSize:'1rem' },
+    btnOutline:    { padding:'0.75rem 1rem', background:'#fff', color:'#0F6E56',
+                     border:'1px solid #0F6E56', borderRadius:'8px', cursor:'pointer', fontSize:'1rem' },
     btnSecondary:  { padding:'0.75rem 1rem', background:'#F1EFE8', color:'#444',
                      border:'1px solid #ccc', borderRadius:'8px', cursor:'pointer', fontSize:'1rem' },
     linkBtn:       { background:'none', border:'none', color:'#0F6E56', cursor:'pointer',

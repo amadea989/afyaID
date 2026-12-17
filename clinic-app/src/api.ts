@@ -14,6 +14,15 @@ export const searchPatients = (q: string) =>
 export const getPatientSummary = (nida: string) =>
     API.get(`/patients/${nida}/summary`);
 
+export const addAllergy = (nida: string, data: object) =>
+    API.post(`/patients/${nida}/allergies`, data);
+
+export const addCondition = (nida: string, data: object) =>
+    API.post(`/patients/${nida}/conditions`, data);
+
+export const addMedication = (nida: string, data: object) =>
+    API.post(`/patients/${nida}/medications`, data);
+
 export const getVisits = (nida: string) =>
     API.get(`/visits/${nida}`);
 

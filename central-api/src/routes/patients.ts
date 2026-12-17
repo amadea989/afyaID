@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { z } from 'zod';
 import pool from '../db/connection';
 
 const router = Router();
@@ -213,5 +214,112 @@ router.post('/', async (req: Request, res: Response) => {
     return res.status(500).json({ error: 'Server error' });
 }
 });
+
+// ---------------------------------------------------------------------------
+// Add allergies, conditions and medications to a patient.
+// All input is validated with Zod; SQL is parameterised.
+// recorded_by is sent by the client for now; once login exists (task 4)
+// it must come from the logged-in user's token instead.
+// ---------------------------------------------------------------------------
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const optionalText = (max: number) => z.string().trim().max(max).optional()
+    .transform(v => (v ? v : null));
+const optionalDate = z.union([z.iso.date(), z.literal('')]).optional()
+    .transform(v => (v ? v : null));
+
+const allergySchema = z.object({
+    substance:   text(100),
+    category:    z.enum(['drug', 'food', 'environment', 'other']),
+    reaction:    optionalText(200),
+    severity:    z.enum(['mild', 'moderate', 'severe', 'life_threatening']),
+    recorded_by: optionalText(50),
+});
+
+const conditionSchema = z.object({
+    icd10_code:        z.union([z.string().trim().regex(/^[A-Za-z]\d{2}(\.\d{1,4})?$/), z.literal('')])
+                        .optional().transform(v => (v ? v.toUpperCase() : null)),
+    label:             text(200),
+    status:            z.enum(['active', 'in_remission', 'resolved']).default('active'),
+    onset_date:        optionalDate,
+    sensitivity_class: z.enum(['standard', 'S']).default('standard'),
+    recorded_by:       optionalText(50),
+});
+
+const medicationSchema = z.object({
+    drug_name:         text(150),
+    dose:              optionalText(50),
+    frequency:         optionalText(50),
+    route:             optionalText(30),
+    start_date:        optionalDate,
+    sensitivity_class: z.enum(['standard', 'S']).default('standard'),
+    prescribed_by:     optionalText(50),
+});
+
+// Shared handler: checks the NIDA, validates the body, inserts, maps errors.
+function addHandler<T extends z.ZodType>(
+    schema: T,
+    insert: (nida: string, data: z.output<T>) => Promise<unknown>
+) {
+    return async (req: Request, res: Response) => {
+        const nida = String(req.params.nida);
+        if (!NIDA_PATTERN.test(nida)) {
+            return res.status(400).json({ error: 'Invalid NIDA number format' });
+        }
+        const parsed = schema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({
+                error: 'Invalid input',
+                fields: parsed.error.issues.map(i => i.path.join('.')),
+            });
+        }
+        try {
+            const row = await insert(nida, parsed.data);
+            return res.status(201).json(row);
+        } catch (err) {
+            // 23503 = foreign key violation: the patient does not exist
+            if ((err as { code?: string }).code === '23503') {
+                return res.status(404).json({ error: 'Patient not found' });
+            }
+            console.error(err);
+            return res.status(500).json({ error: 'Server error' });
+        }
+    };
+}
+
+// POST /patients/:nida/allergies
+router.post('/:nida/allergies', addHandler(allergySchema, async (nida, d) => {
+    const r = await pool.query(
+        `INSERT INTO patient_allergies (nida_number, substance, category, reaction, severity, recorded_by)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, substance, category, reaction, severity`,
+        [nida, d.substance, d.category, d.reaction, d.severity, d.recorded_by]
+    );
+    return r.rows[0];
+}));
+
+// POST /patients/:nida/conditions
+router.post('/:nida/conditions', addHandler(conditionSchema, async (nida, d) => {
+    const r = await pool.query(
+        `INSERT INTO patient_conditions
+            (nida_number, icd10_code, label, status, onset_date, sensitivity_class, recorded_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING id, icd10_code, label, status, to_char(onset_date, 'YYYY-MM-DD') AS onset_date, sensitivity_class`,
+        [nida, d.icd10_code, d.label, d.status, d.onset_date, d.sensitivity_class, d.recorded_by]
+    );
+    return r.rows[0];
+}));
+
+// POST /patients/:nida/medications
+router.post('/:nida/medications', addHandler(medicationSchema, async (nida, d) => {
+    const r = await pool.query(
+        `INSERT INTO patient_medications
+            (nida_number, drug_name, dose, frequency, route, start_date, sensitivity_class, prescribed_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING id, drug_name, dose, frequency, route, to_char(start_date, 'YYYY-MM-DD') AS start_date, sensitivity_class`,
+        [nida, d.drug_name, d.dose, d.frequency, d.route, d.start_date, d.sensitivity_class, d.prescribed_by]
+    );
+    return r.rows[0];
+}));
 
 export default router;
